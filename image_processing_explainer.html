@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image Processing Pipeline Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07090f;--s1:#0f1623;--s2:#161e2e;--s3:#1c2540;
+  --accent:#00d4ff;--purple:#8b5cf6;--green:#10b981;--amber:#f59e0b;--red:#ef4444;--pink:#ec4899;
+  --text:#e2e8f0;--muted:#64748b;--border:rgba(0,212,255,.15);
+  --mono:'Space Mono',monospace;--sans:'Outfit',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,.03) 1px,transparent 1px);background-size:44px 44px;pointer-events:none;z-index:0}
+
+.wrap{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:2rem 1.5rem 5rem}
+
+/* HEADER */
+.header{text-align:center;margin-bottom:3rem;padding:3rem 1rem 2rem}
+.header-tag{font-family:var(--mono);font-size:.7rem;color:var(--accent);letter-spacing:.2em;text-transform:uppercase;margin-bottom:1rem;opacity:.8}
+.header h1{font-size:clamp(2rem,5vw,3.2rem);font-weight:800;line-height:1.1;margin-bottom:1rem}
+.header h1 span{background:linear-gradient(135deg,var(--accent),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header p{color:var(--muted);font-size:1rem;max-width:540px;margin:0 auto}
+
+/* UPLOAD ZONE */
+.upload-zone{border:2px dashed var(--border);border-radius:20px;padding:2.5rem;text-align:center;background:var(--s1);cursor:pointer;transition:all .3s;margin-bottom:2.5rem;position:relative;overflow:hidden}
+.upload-zone::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,212,255,.05),rgba(139,92,246,.05));opacity:0;transition:opacity .3s}
+.upload-zone:hover{border-color:var(--accent);transform:translateY(-2px)}
+.upload-zone:hover::before{opacity:1}
+.upload-zone.has-image{border-color:var(--green);border-style:solid}
+.upload-icon{font-size:3rem;margin-bottom:1rem;display:block}
+.upload-zone h3{font-size:1.1rem;font-weight:600;margin-bottom:.4rem}
+.upload-zone p{color:var(--muted);font-size:.85rem}
+.upload-zone input{display:none}
+.upload-btn{display:inline-flex;align-items:center;gap:.5rem;margin-top:1rem;padding:.7rem 1.6rem;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;font-weight:700;font-size:.9rem;border:none;cursor:pointer;transition:all .3s;font-family:var(--sans)}
+.upload-btn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,212,255,.3)}
+.sample-btns{display:flex;gap:.8rem;justify-content:center;margin-top:1rem;flex-wrap:wrap}
+.sample-btn{padding:.5rem 1.1rem;border-radius:8px;border:1px solid var(--border);background:var(--s2);color:var(--muted);font-size:.8rem;cursor:pointer;transition:all .2s;font-family:var(--sans)}
+.sample-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* PIPELINE */
+.pipeline-label{font-family:var(--mono);font-size:.7rem;color:var(--muted);letter-spacing:.15em;text-transform:uppercase;margin-bottom:1.2rem;text-align:center}
+.pipeline{display:flex;align-items:center;justify-content:center;gap:0;flex-wrap:wrap;margin-bottom:3rem;background:var(--s1);border:1px solid var(--border);border-radius:20px;padding:1.5rem}
+.pipeline-group{display:flex;flex-direction:column;gap:.6rem;align-items:center}
+.pipeline-group-label{font-family:var(--mono);font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:.2rem}
+.pipeline-steps{display:flex;flex-direction:column;gap:.5rem;border:1px solid var(--border);border-radius:12px;padding:.8rem;background:var(--s2)}
+.pipe-node{padding:.65rem 1.2rem;border-radius:9px;border:1.5px solid transparent;background:var(--s3);cursor:pointer;transition:all .28s;font-size:.82rem;font-weight:600;text-align:center;min-width:130px;position:relative;white-space:nowrap}
+.pipe-node::after{content:'';position:absolute;bottom:0;left:50%;transform:translateX(-50%) scaleX(0);width:80%;height:2px;border-radius:2px;transition:transform .25s}
+.pipe-node:hover{transform:translateY(-2px);background:var(--s1)}
+.pipe-node.active{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+/* colors per stage */
+.pipe-node[data-stage="acquisition"]{border-color:rgba(0,212,255,.3);color:var(--accent)}
+.pipe-node[data-stage="acquisition"].active{background:rgba(0,212,255,.15);border-color:var(--accent);box-shadow:0 8px 24px rgba(0,212,255,.25)}
+.pipe-node[data-stage="enhancement"]{border-color:rgba(139,92,246,.3);color:var(--purple)}
+.pipe-node[data-stage="enhancement"].active{background:rgba(139,92,246,.15);border-color:var(--purple);box-shadow:0 8px 24px rgba(139,92,246,.25)}
+.pipe-node[data-stage="restoration"]{border-color:rgba(16,185,129,.3);color:var(--green)}
+.pipe-node[data-stage="restoration"].active{background:rgba(16,185,129,.15);border-color:var(--green);box-shadow:0 8px 24px rgba(16,185,129,.25)}
+.pipe-node[data-stage="morphological"]{border-color:rgba(245,158,11,.3);color:var(--amber)}
+.pipe-node[data-stage="morphological"].active{background:rgba(245,158,11,.15);border-color:var(--amber);box-shadow:0 8px 24px rgba(245,158,11,.25)}
+.pipe-node[data-stage="segmentation"]{border-color:rgba(239,68,68,.3);color:var(--red)}
+.pipe-node[data-stage="segmentation"].active{background:rgba(239,68,68,.15);border-color:var(--red);box-shadow:0 8px 24px rgba(239,68,68,.25)}
+.pipe-node[data-stage="representation"]{border-color:rgba(236,72,153,.3);color:var(--pink)}
+.pipe-node[data-stage="representation"].active{background:rgba(236,72,153,.15);border-color:var(--pink);box-shadow:0 8px 24px rgba(236,72,153,.25)}
+.pipe-node[data-stage="recognition"]{border-color:rgba(16,185,129,.3);color:var(--green)}
+.pipe-node[data-stage="recognition"].active{background:rgba(16,185,129,.15);border-color:var(--green);box-shadow:0 8px 24px rgba(16,185,129,.25)}
+
+.pipe-arrow{font-size:1.4rem;color:var(--muted);margin:0 .6rem;flex-shrink:0;align-self:center}
+
+/* DETAIL PANEL */
+.detail-panel{background:var(--s1);border:1px solid var(--border);border-radius:22px;overflow:hidden;animation:fadeUp .4s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.detail-header{padding:1.8rem 2rem;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;gap:1.2rem}
+.detail-icon{width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;flex-shrink:0}
+.detail-meta{flex:1}
+.detail-stage-tag{font-family:var(--mono);font-size:.65rem;text-transform:uppercase;letter-spacing:.15em;margin-bottom:.4rem;opacity:.8}
+.detail-title{font-size:1.5rem;font-weight:800;margin-bottom:.4rem}
+.detail-tagline{color:var(--muted);font-size:.9rem;line-height:1.6}
+.detail-body{display:grid;grid-template-columns:1fr 1fr;gap:0}
+@media(max-width:720px){.detail-body{grid-template-columns:1fr}}
+.detail-left{padding:1.8rem 2rem;border-right:1px solid var(--border)}
+@media(max-width:720px){.detail-left{border-right:none;border-bottom:1px solid var(--border)}}
+.detail-right{padding:1.8rem 2rem}
+.section-label{font-family:var(--mono);font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;margin-bottom:.9rem;display:flex;align-items:center;gap:.5rem}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border)}
+.simple-def{background:var(--s2);border-radius:12px;padding:1.2rem;font-size:.95rem;line-height:1.7;margin-bottom:1.3rem;border-left:3px solid currentColor}
+.how-it-works{font-size:.88rem;color:var(--muted);line-height:1.75}
+.step-list{list-style:none;display:flex;flex-direction:column;gap:.6rem;margin-top:.6rem}
+.step-list li{display:flex;gap:.8rem;align-items:flex-start;font-size:.87rem;line-height:1.6}
+.step-num{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:700;flex-shrink:0;color:#fff;font-family:var(--mono)}
+.use-cases{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.8rem}
+.use-case-tag{padding:.28rem .75rem;border-radius:6px;font-size:.75rem;font-weight:600;background:var(--s3);border:1px solid var(--border)}
+
+/* CANVAS AREA */
+.canvas-area{margin-top:1.5rem}
+.canvas-controls{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1rem}
+.ctrl-btn{padding:.55rem 1.1rem;border-radius:9px;border:1.5px solid var(--border);background:var(--s2);color:var(--text);font-size:.8rem;font-weight:600;cursor:pointer;transition:all .22s;font-family:var(--sans)}
+.ctrl-btn:hover{background:var(--s3);border-color:var(--accent)}
+.ctrl-btn.active-ctrl{border-color:currentColor}
+.canvas-pair{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media(max-width:600px){.canvas-pair{grid-template-columns:1fr}}
+.canvas-box{background:var(--s2);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.canvas-box-label{padding:.6rem 1rem;font-family:var(--mono);font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.5rem}
+.canvas-box-label .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.canvas-box canvas{width:100%;display:block;max-height:260px;object-fit:contain}
+.no-image-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;height:200px;color:var(--muted);gap:.6rem;font-size:.85rem}
+
+/* WELCOME */
+.welcome{text-align:center;padding:3rem 2rem;color:var(--muted)}
+.welcome-icon{font-size:3rem;margin-bottom:1rem;display:block;animation:float 3s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.welcome h3{font-size:1.2rem;font-weight:700;color:var(--text);margin-bottom:.5rem}
+
+/* SLIDER compare */
+.slider-wrap{position:relative;overflow:hidden;border-radius:10px;cursor:col-resize;user-select:none}
+.slider-wrap canvas{display:block;width:100%}
+.slider-line{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:50%;transform:translateX(-50%);pointer-events:none}
+.slider-handle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:.9rem;pointer-events:none;box-shadow:0 2px 12px rgba(0,0,0,.5)}
+.slider-label-l{position:absolute;top:.5rem;left:.6rem;font-family:var(--mono);font-size:.6rem;background:rgba(0,0,0,.6);color:#fff;padding:.2rem .5rem;border-radius:4px;pointer-events:none}
+.slider-label-r{position:absolute;top:.5rem;right:.6rem;font-family:var(--mono);font-size:.6rem;background:rgba(0,0,0,.6);color:#fff;padding:.2rem .5rem;border-radius:4px;pointer-events:none}
+
+.processing-badge{display:inline-flex;align-items:center;gap:.4rem;padding:.3rem .8rem;border-radius:20px;font-size:.72rem;font-weight:700;font-family:var(--mono);background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.3);margin-bottom:.8rem}
+.dot-pulse{width:6px;height:6px;border-radius:50%;background:var(--amber);animation:blink .8s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+.params-row{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin-bottom:1rem}
+.param-group{display:flex;align-items:center;gap:.5rem;font-size:.82rem}
+.param-group label{color:var(--muted);font-size:.78rem}
+.param-group input[type=range]{accent-color:var(--accent);width:80px}
+.param-group span{font-family:var(--mono);font-size:.75rem;color:var(--accent);min-width:28px}
+
+/* BOTTOM HINT */
+.hint{text-align:center;color:var(--muted);font-size:.8rem;margin-top:2rem;font-family:var(--mono)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-tag">📡 Digital Image Processing</div>
+    <h1>The <span>Image Processing</span><br>Pipeline Explorer</h1>
+    <p>Upload any image — click each stage to see what it does, with a live before &amp; after visual.</p>
+  </div>
+
+  <!-- UPLOAD -->
+  <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+    <span class="upload-icon">🖼️</span>
+    <h3>Drop your image here or click to upload</h3>
+    <p>PNG, JPG, WEBP — any size works</p>
+    <input type="file" id="fileInput" accept="image/*">
+    <button class="upload-btn" onclick="event.stopPropagation();document.getElementById('fileInput').click()">
+      📁 Choose Image
+    </button>
+    <div class="sample-btns" onclick="event.stopPropagation()">
+      <button class="sample-btn" onclick="loadSample('nature')">🌿 Load Nature Sample</button>
+      <button class="sample-btn" onclick="loadSample('face')">👤 Load Portrait Sample</button>
+      <button class="sample-btn" onclick="loadSample('city')">🏙️ Load City Sample</button>
+    </div>
+  </div>
+
+  <!-- PIPELINE -->
+  <div class="pipeline-label">Click any stage to explore ↓</div>
+  <div class="pipeline">
+
+    <!-- GROUP 1: Pre-processing -->
+    <div class="pipeline-group">
+      <div class="pipeline-group-label">Pre-Processing</div>
+      <div class="pipeline-steps">
+        <div class="pipe-node" data-stage="acquisition" onclick="selectStage('acquisition')">📷 Acquisition</div>
+        <div class="pipe-node" data-stage="enhancement" onclick="selectStage('enhancement')">✨ Enhancement</div>
+        <div class="pipe-node" data-stage="restoration" onclick="selectStage('restoration')">🔧 Restoration</div>
+      </div>
+    </div>
+
+    <div class="pipe-arrow">→</div>
+
+    <!-- GROUP 2: Core -->
+    <div class="pipeline-group">
+      <div class="pipeline-group-label">Core Processing</div>
+      <div class="pipeline-steps">
+        <div class="pipe-node" data-stage="morphological" onclick="selectStage('morphological')">⚙️ Morphological</div>
+      </div>
+    </div>
+
+    <div class="pipe-arrow">→</div>
+
+    <!-- GROUP 3: Output -->
+    <div class="pipeline-group">
+      <div class="pipeline-group-label">Output / Analysis</div>
+      <div class="pipeline-steps">
+        <div class="pipe-node" data-stage="segmentation" onclick="selectStage('segmentation')">✂️ Segmentation</div>
+        <div class="pipe-node" data-stage="representation" onclick="selectStage('representation')">📋 Representation</div>
+        <div class="pipe-node" data-stage="recognition" onclick="selectStage('recognition')">🧠 Recognition</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- DETAIL PANEL -->
+  <div id="detailPanel">
+    <div class="detail-panel">
+      <div class="welcome">
+        <span class="welcome-icon">👆</span>
+        <h3>Click any stage above to explore it</h3>
+        <p>Upload an image to see real before &amp; after results for every processing step.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">// built for learning · all processing runs locally in your browser</div>
+</div>
+
+<!-- HIDDEN CANVASES -->
+<canvas id="srcCanvas" style="display:none"></canvas>
+<canvas id="workCanvas" style="display:none"></canvas>
+
+<script>
+// ═══════════════════════════════════════════════
+// STAGE DATA
+// ═══════════════════════════════════════════════
+const STAGES = {
+  acquisition: {
+    color: '#00d4ff',
+    icon: '📷',
+    title: 'Image Acquisition',
+    tagline: 'The very first step — capturing the image from the real world.',
+    simpleDef: 'Acquisition means getting the image into the computer. A camera, scanner, or sensor converts light into digital pixels (tiny colored squares) that the computer can read and store.',
+    howItWorks: 'Light hits a sensor → sensor measures brightness/color at each point → converts to numbers → stored as a grid of pixels (e.g. 1920×1080)',
+    steps: [
+      'A lens focuses light onto an image sensor (like a camera chip)',
+      'The sensor samples the scene at thousands/millions of points',
+      'Each sample becomes a pixel with Red, Green, Blue values (0–255)',
+      'The pixel grid is stored as a digital image file (JPG, PNG, etc.)',
+    ],
+    useCases: ['Cameras','Scanners','X-ray machines','Satellites','Microscopes','Webcams'],
+    effect: 'original',
+    controls: [
+      { id:'res', label:'Resolution', type:'range', min:10, max:100, val:100, unit:'%' }
+    ]
+  },
+  enhancement: {
+    color: '#8b5cf6',
+    icon: '✨',
+    title: 'Image Enhancement',
+    tagline: 'Making the image look better — sharper, brighter, or clearer.',
+    simpleDef: 'Enhancement is like editing a photo — we adjust brightness, contrast, sharpness, or colors to make it easier to see the important parts. It does NOT remove the noise, it just makes the good parts pop.',
+    howItWorks: 'Apply mathematical operations pixel-by-pixel to improve visual quality for a human or machine viewer.',
+    steps: [
+      'Histogram equalization: stretch the contrast so dull images look vivid',
+      'Sharpening: find edges and make them pop using convolution filters',
+      'Brightness/Contrast: multiply or add values to each pixel',
+      'Smoothing: average neighboring pixels to reduce harshness',
+    ],
+    useCases: ['Photo editing','Medical imaging','Satellite image clarity','Old photo restoration','Security cameras'],
+    effect: 'enhance',
+    controls: [
+      { id:'bright', label:'Brightness', type:'range', min:-80, max:80, val:20, unit:'' },
+      { id:'contrast', label:'Contrast', type:'range', min:0.5, max:3, val:1.4, unit:'x', step:0.1 },
+      { id:'sharp', label:'Sharpen', type:'range', min:0, max:5, val:2, unit:'', step:0.5 },
+    ]
+  },
+  restoration: {
+    color: '#10b981',
+    icon: '🔧',
+    title: 'Image Restoration',
+    tagline: 'Fixing what went wrong — removing noise, blur, and damage.',
+    simpleDef: 'Restoration tries to recover the original image from a degraded version. If your photo is blurry or grainy, restoration algorithms work backwards to figure out what the image should have looked like.',
+    howItWorks: 'Model the type of degradation (blur, noise, compression) then apply the opposite mathematical operation to reverse the damage.',
+    steps: [
+      'Detect the type of noise: Gaussian (random grain), Salt & Pepper (random white/black pixels), Motion blur',
+      'Apply denoising filter (Gaussian blur, Median filter, Bilateral filter)',
+      'Median filter: replace each pixel with the median of its neighbors — great for salt & pepper noise',
+      'Gaussian filter: smooth the image by weighted averaging — reduces random grain',
+    ],
+    useCases: ['Old photo recovery','Medical scan cleanup','Telescope images','Security footage','Document scanning'],
+    effect: 'restore',
+    controls: [
+      { id:'noise', label:'Add Noise', type:'range', min:0, max:80, val:40, unit:'' },
+      { id:'denoise', label:'Denoise', type:'range', min:0, max:5, val:2, unit:'', step:1 },
+    ]
+  },
+  morphological: {
+    color: '#f59e0b',
+    icon: '⚙️',
+    title: 'Morphological Processing',
+    tagline: 'Changing shapes — growing, shrinking, and cleaning up objects.',
+    simpleDef: 'Morphology means "shape." These operations use a small shape (called a structuring element) to probe and modify the shapes inside the image. Think of it as a stamp that erodes or expands the shapes in your image.',
+    howItWorks: 'Slide a structuring element (like a 3×3 square) over the image. Apply erosion (shrink shapes) or dilation (grow shapes) or combine them.',
+    steps: [
+      'Convert to binary (black & white) image',
+      'Choose structuring element (circle, square, cross)',
+      'Erosion: remove pixels from edges of objects → makes shapes smaller',
+      'Dilation: add pixels to edges → makes shapes bigger',
+      'Opening (erode then dilate): removes small noise bumps',
+      'Closing (dilate then erode): fills small holes inside shapes',
+    ],
+    useCases: ['Remove noise in binary images','Connect broken lines','Find boundaries','Count objects','Remove text from images'],
+    effect: 'morphological',
+    controls: [
+      { id:'kernelSize', label:'Kernel Size', type:'range', min:1, max:9, val:3, unit:'px', step:2 },
+      { id:'morphType', label:'Operation', type:'select', options:['Erosion','Dilation','Opening','Closing','Edge Detect'] }
+    ]
+  },
+  segmentation: {
+    color: '#ef4444',
+    icon: '✂️',
+    title: 'Image Segmentation',
+    tagline: 'Dividing the image into meaningful regions or objects.',
+    simpleDef: 'Segmentation cuts the image into parts — like separating the background from the foreground, or outlining every person in a crowd. It answers: "Which pixels belong to which object?"',
+    howItWorks: 'Find pixels that share properties (similar color, intensity, or texture) and group them together into regions.',
+    steps: [
+      'Thresholding: pixels above a brightness value → white (foreground), rest → black (background)',
+      'Edge detection: find sharp changes in brightness using Sobel or Canny filters',
+      'Region growing: start from a seed pixel and grow outward to similar pixels',
+      'Watershed: imagine filling regions like pouring water into valleys',
+    ],
+    useCases: ['Finding tumors in MRI','Object detection in self-driving cars','Background removal','Counting cells','Facial recognition'],
+    effect: 'segment',
+    controls: [
+      { id:'threshold', label:'Threshold', type:'range', min:50, max:220, val:128, unit:'' },
+      { id:'segType', label:'Method', type:'select', options:['Threshold','Edge Detect','Canny'] }
+    ]
+  },
+  representation: {
+    color: '#ec4899',
+    icon: '📋',
+    title: 'Representation & Description',
+    tagline: 'Turning pixels into data — describing what we found.',
+    simpleDef: 'After segmentation, we describe the regions we found using numbers and features — like "this region is a circle with area 500 pixels" or "this edge goes left-right." We represent shape, color, texture in a way the computer can reason about.',
+    howItWorks: 'Extract features from each region/object: boundary shape, area, perimeter, color histogram, texture patterns, corner points.',
+    steps: [
+      'Boundary representation: store the outline points of each object',
+      'Skeleton: reduce shape to its centerline (thin it to 1 pixel wide)',
+      'Feature extraction: compute area, perimeter, aspect ratio, circularity',
+      'Fourier descriptors: encode boundary shape as frequency components',
+      'Texture descriptors: measure patterns (smooth, rough, regular)',
+    ],
+    useCases: ['Object database','Shape matching','Image retrieval','Feature vectors for ML','Content-based image search'],
+    effect: 'represent',
+    controls: [
+      { id:'edgeStr', label:'Edge Strength', type:'range', min:1, max:10, val:3, unit:'' }
+    ]
+  },
+  recognition: {
+    color: '#10b981',
+    icon: '🧠',
+    title: 'Recognition & Interpretation',
+    tagline: 'The final step — understanding what is in the image.',
+    simpleDef: 'Recognition is the brain of the pipeline. It takes all the features and descriptions and decides: "This is a face," "This is a cat," "This digit is a 7." Modern recognition uses machine learning to compare features against learned patterns.',
+    howItWorks: 'Match extracted features against known patterns using classifiers (neural networks, SVMs, template matching) to assign labels.',
+    steps: [
+      'Take the feature vector from Representation stage',
+      'Feed into a trained classifier (Neural Network, SVM, KNN)',
+      'Classifier compares features to all learned classes',
+      'Outputs a label + confidence score (e.g. "Dog: 94%")',
+      'Post-processing: apply threshold to filter low-confidence results',
+    ],
+    useCases: ['Face ID','OCR (reading text)','Medical diagnosis','Self-driving cars','Fingerprint scan','Product QA in factories'],
+    effect: 'recognize',
+    controls: []
+  }
+};
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let originalImageData = null;
+let currentStage = null;
+let controlValues = {};
+let sliderDragging = false;
+let sliderX = 0.5;
+
+// ═══════════════════════════════════════════════
+// IMAGE LOAD
+// ═══════════════════════════════════════════════
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => loadImageFromURL(ev.target.result);
+  reader.readAsDataURL(file);
+});
+
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.style.borderColor='var(--accent)'; });
+uploadZone.addEventListener('dragleave', () => { uploadZone.style.borderColor=''; });
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.style.borderColor='';
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) {
+    const reader = new FileReader();
+    reader.onload = ev => loadImageFromURL(ev.target.result);
+    reader.readAsDataURL(file);
+  }
+});
+
+function loadSample(type) {
+  // Generate a sample canvas image
+  const c = document.createElement('canvas');
+  c.width = 400; c.height = 300;
+  const ctx = c.getContext('2d');
+  if (type === 'nature') {
+    const g = ctx.createLinearGradient(0,0,400,300);
+    g.addColorStop(0,'#1a472a'); g.addColorStop(.5,'#2d6a4f'); g.addColorStop(1,'#74c69d');
+    ctx.fillStyle = g; ctx.fillRect(0,0,400,300);
+    // sky
+    const sky = ctx.createLinearGradient(0,0,0,150);
+    sky.addColorStop(0,'#48cae4'); sky.addColorStop(1,'#90e0ef');
+    ctx.fillStyle = sky; ctx.fillRect(0,0,400,150);
+    // sun
+    ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(320,60,35,0,Math.PI*2); ctx.fill();
+    // trees
+    for(let i=0;i<6;i++){
+      ctx.fillStyle='#1b4332';
+      ctx.beginPath(); ctx.moveTo(50+i*60,150); ctx.lineTo(30+i*60,200); ctx.lineTo(70+i*60,200); ctx.fill();
+      ctx.fillStyle='#2d6a4f';
+      ctx.beginPath(); ctx.moveTo(50+i*60,110); ctx.lineTo(25+i*60,170); ctx.lineTo(75+i*60,170); ctx.fill();
+    }
+    // grass
+    ctx.fillStyle='#40916c'; ctx.fillRect(0,200,400,100);
+    // clouds
+    ctx.fillStyle='rgba(255,255,255,.85)';
+    [[80,50,50,25],[180,40,60,20],[280,70,40,18]].forEach(([x,y,w,h])=>{
+      ctx.beginPath(); ctx.ellipse(x,y,w,h,0,0,Math.PI*2); ctx.fill();
+    });
+  } else if (type === 'face') {
+    // Simple portrait
+    ctx.fillStyle='#f4d5b0'; ctx.fillRect(0,0,400,300);
+    ctx.fillStyle='#3a86ff';
+    const bg2 = ctx.createLinearGradient(0,0,400,300);
+    bg2.addColorStop(0,'#0077b6'); bg2.addColorStop(1,'#023e8a');
+    ctx.fillStyle = bg2; ctx.fillRect(0,0,400,300);
+    // face
+    ctx.fillStyle='#f4a261'; ctx.beginPath(); ctx.ellipse(200,160,90,110,0,0,Math.PI*2); ctx.fill();
+    // eyes
+    ctx.fillStyle='#fff'; [[160,135],[240,135]].forEach(([x,y])=>{ ctx.beginPath(); ctx.ellipse(x,y,18,13,0,0,Math.PI*2); ctx.fill(); });
+    ctx.fillStyle='#023e8a'; [[160,135],[240,135]].forEach(([x,y])=>{ ctx.beginPath(); ctx.arc(x,y,8,0,Math.PI*2); ctx.fill(); });
+    ctx.fillStyle='#fff'; [[164,131],[244,131]].forEach(([x,y])=>{ ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill(); });
+    // nose
+    ctx.strokeStyle='#c77c40'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(200,145); ctx.lineTo(192,175); ctx.lineTo(208,175); ctx.stroke();
+    // mouth
+    ctx.strokeStyle='#9b2335'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(200,190,28,0.1,Math.PI-0.1); ctx.stroke();
+    // hair
+    ctx.fillStyle='#3d1c02'; ctx.beginPath(); ctx.ellipse(200,60,95,55,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(200,110,90,70,0,Math.PI,Math.PI*2); ctx.fill();
+  } else {
+    // city
+    const skyG = ctx.createLinearGradient(0,0,0,300);
+    skyG.addColorStop(0,'#10002b'); skyG.addColorStop(.5,'#240046'); skyG.addColorStop(1,'#3c096c');
+    ctx.fillStyle = skyG; ctx.fillRect(0,0,400,300);
+    // stars
+    ctx.fillStyle='#fff';
+    for(let i=0;i<60;i++){ ctx.beginPath(); ctx.arc(Math.random()*400,Math.random()*150,Math.random()+.5,0,Math.PI*2); ctx.fill(); }
+    // buildings
+    const bldgs=[[20,180,60,120],[100,160,50,140],[170,140,70,160],[260,170,55,130],[330,155,55,145]];
+    bldgs.forEach(([x,y,w,h])=>{
+      ctx.fillStyle='#1a1a2e'; ctx.fillRect(x,y,w,300-y);
+      // windows
+      ctx.fillStyle='rgba(255,220,100,.7)';
+      for(let r=0;r<6;r++) for(let c=0;c<3;c++){
+        if(Math.random()>.3) ctx.fillRect(x+8+c*15,y+10+r*20,8,10);
+      }
+    });
+    // road
+    ctx.fillStyle='#111'; ctx.fillRect(0,260,400,40);
+    ctx.fillStyle='#f59e0b';
+    for(let i=0;i<8;i++) ctx.fillRect(i*55,273,30,5);
+  }
+  loadImageFromURL(c.toDataURL());
+}
+
+function loadImageFromURL(url) {
+  const img = new Image();
+  img.onload = () => {
+    const maxW = 500, maxH = 400;
+    let w = img.width, h = img.height;
+    if (w > maxW) { h = h*maxW/w; w = maxW; }
+    if (h > maxH) { w = w*maxH/h; h = maxH; }
+    w = Math.round(w); h = Math.round(h);
+    const sc = document.getElementById('srcCanvas');
+    sc.width = w; sc.height = h;
+    sc.getContext('2d').drawImage(img, 0, 0, w, h);
+    originalImageData = sc.getContext('2d').getImageData(0, 0, w, h);
+    document.getElementById('uploadZone').classList.add('has-image');
+    document.getElementById('uploadZone').querySelector('h3').textContent = '✅ Image loaded! Click any stage to process it.';
+    if (currentStage) renderDetail(currentStage);
+  };
+  img.src = url;
+}
+
+// ═══════════════════════════════════════════════
+// STAGE SELECT
+// ═══════════════════════════════════════════════
+function selectStage(stage) {
+  currentStage = stage;
+  document.querySelectorAll('.pipe-node').forEach(n => n.classList.remove('active'));
+  document.querySelector(`.pipe-node[data-stage="${stage}"]`).classList.add('active');
+  const s = STAGES[stage];
+  // reset control values
+  controlValues = {};
+  if (s.controls) s.controls.forEach(c => {
+    if (c.type !== 'select') controlValues[c.id] = c.val;
+    else controlValues[c.id] = 0;
+  });
+  renderDetail(stage);
+}
+
+function renderDetail(stage) {
+  const s = STAGES[stage];
+  const hasImage = !!originalImageData;
+
+  // build controls HTML
+  let ctrlHTML = '';
+  if (s.controls && s.controls.length > 0) {
+    ctrlHTML = `<div class="params-row">`;
+    s.controls.forEach(c => {
+      if (c.type === 'range') {
+        ctrlHTML += `<div class="param-group">
+          <label>${c.label}</label>
+          <input type="range" min="${c.min}" max="${c.max}" value="${c.val}" step="${c.step||1}" id="ctrl_${c.id}" oninput="updateCtrl('${stage}','${c.id}',this.value)">
+          <span id="ctrl_${c.id}_val">${c.val}${c.unit}</span>
+        </div>`;
+      } else if (c.type === 'select') {
+        ctrlHTML += `<div class="param-group">
+          <label>${c.label}</label>
+          <select id="ctrl_${c.id}" onchange="updateCtrl('${stage}','${c.id}',this.selectedIndex)" style="background:var(--s3);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:.3rem .5rem;font-size:.8rem">
+            ${c.options.map((o,i)=>`<option value="${i}">${o}</option>`).join('')}
+          </select>
+        </div>`;
+      }
+    });
+    ctrlHTML += `</div>`;
+  }
+
+  // canvas area
+  let canvasHTML = '';
+  if (!hasImage) {
+    canvasHTML = `<div class="no-image-placeholder">📤 <span>Upload an image above to see before &amp; after</span></div>`;
+  } else {
+    canvasHTML = `
+      ${ctrlHTML}
+      <div style="margin-bottom:.6rem;display:flex;align-items:center;gap:.6rem">
+        <span class="processing-badge"><span class="dot-pulse"></span> Processing</span>
+        <span style="font-size:.78rem;color:var(--muted)">Drag the slider on the comparison view</span>
+      </div>
+      <div id="sliderContainer" style="border-radius:14px;overflow:hidden;border:1px solid var(--border);position:relative;cursor:col-resize;user-select:none">
+        <canvas id="compareCanvas" style="width:100%;display:block"></canvas>
+        <div id="sliderLine" style="position:absolute;top:0;bottom:0;left:50%;width:2px;background:rgba(255,255,255,.9);pointer-events:none"></div>
+        <div id="sliderHandleEl" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:.95rem;pointer-events:none;box-shadow:0 2px 14px rgba(0,0,0,.5)">⟺</div>
+        <div style="position:absolute;top:.5rem;left:.6rem;font-family:var(--mono);font-size:.6rem;background:rgba(0,0,0,.65);color:#fff;padding:.2rem .55rem;border-radius:4px;pointer-events:none">ORIGINAL</div>
+        <div style="position:absolute;top:.5rem;right:.6rem;font-family:var(--mono);font-size:.6rem;background:rgba(0,0,0,.65);color:#fff;padding:.2rem .55rem;border-radius:4px;pointer-events:none">${stage.toUpperCase()}</div>
+      </div>
+    `;
+  }
+
+  document.getElementById('detailPanel').innerHTML = `
+    <div class="detail-panel">
+      <div class="detail-header">
+        <div class="detail-icon" style="background:${s.color}22;color:${s.color}">${s.icon}</div>
+        <div class="detail-meta">
+          <div class="detail-stage-tag" style="color:${s.color}">${stage.toUpperCase()}</div>
+          <div class="detail-title">${s.title}</div>
+          <div class="detail-tagline">${s.tagline}</div>
+        </div>
+      </div>
+      <div class="detail-body">
+        <div class="detail-left">
+          <div class="section-label" style="color:${s.color}">Simple Definition</div>
+          <div class="simple-def" style="color:${s.color};background:${s.color}11;border-left-color:${s.color}">${s.simpleDef}</div>
+
+          <div class="section-label" style="color:${s.color}">How It Works</div>
+          <div class="how-it-works">${s.howItWorks}</div>
+          <ul class="step-list" style="margin-top:.8rem">
+            ${s.steps.map((st,i)=>`<li><div class="step-num" style="background:${s.color}">${i+1}</div><span>${st}</span></li>`).join('')}
+          </ul>
+
+          <div class="section-label" style="color:${s.color};margin-top:1.2rem">Real-World Uses</div>
+          <div class="use-cases">
+            ${s.useCases.map(u=>`<span class="use-case-tag" style="color:${s.color};border-color:${s.color}33">${u}</span>`).join('')}
+          </div>
+        </div>
+        <div class="detail-right">
+          <div class="section-label" style="color:${s.color}">Live Demo — Before &amp; After</div>
+          <div class="canvas-area">${canvasHTML}</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (hasImage) {
+    setupSlider(stage);
+    applyEffect(stage);
+  }
+}
+
+// ═══════════════════════════════════════════════
+// SLIDER
+// ═══════════════════════════════════════════════
+function setupSlider(stage) {
+  sliderX = 0.5;
+  const container = document.getElementById('sliderContainer');
+  if (!container) return;
+  container.addEventListener('mousedown', startDrag);
+  container.addEventListener('touchstart', e => startDrag(e.touches[0]));
+}
+
+function startDrag(e) {
+  sliderDragging = true;
+  moveDrag(e);
+  document.addEventListener('mousemove', moveDrag);
+  document.addEventListener('touchmove', e => moveDrag(e.touches[0]));
+  document.addEventListener('mouseup', stopDrag);
+  document.addEventListener('touchend', stopDrag);
+}
+
+function moveDrag(e) {
+  if (!sliderDragging) return;
+  const container = document.getElementById('sliderContainer');
+  if (!container) return;
+  const rect = container.getBoundingClientRect();
+  sliderX = Math.max(0.05, Math.min(0.95, (e.clientX - rect.left) / rect.width));
+  updateSliderUI();
+}
+
+function stopDrag() {
+  sliderDragging = false;
+  document.removeEventListener('mousemove', moveDrag);
+  document.removeEventListener('mouseup', stopDrag);
+}
+
+function updateSliderUI() {
+  const line = document.getElementById('sliderLine');
+  const handle = document.getElementById('sliderHandleEl');
+  if (line) line.style.left = (sliderX * 100) + '%';
+  if (handle) { handle.style.left = (sliderX * 100) + '%'; handle.style.top = '50%'; }
+  const cc = document.getElementById('compareCanvas');
+  if (cc && cc._drawFn) cc._drawFn();
+}
+
+// ═══════════════════════════════════════════════
+// EFFECTS ENGINE
+// ═══════════════════════════════════════════════
+function updateCtrl(stage, id, val) {
+  controlValues[id] = parseFloat(val);
+  const valEl = document.getElementById(`ctrl_${id}_val`);
+  if (valEl) {
+    const s = STAGES[stage];
+    const ctrl = s.controls.find(c => c.id === id);
+    if (ctrl && ctrl.type !== 'select') valEl.textContent = parseFloat(val).toFixed(ctrl.step && ctrl.step < 1 ? 1 : 0) + (ctrl.unit||'');
+  }
+  applyEffect(stage);
+}
+
+function applyEffect(stage) {
+  const cc = document.getElementById('compareCanvas');
+  if (!cc || !originalImageData) return;
+  const s = STAGES[stage];
+  const w = originalImageData.width, h = originalImageData.height;
+  cc.width = w; cc.height = h;
+
+  // Build processed image
+  let processed;
+  switch (stage) {
+    case 'acquisition': processed = applyAcquisition(originalImageData); break;
+    case 'enhancement': processed = applyEnhancement(originalImageData); break;
+    case 'restoration': processed = applyRestoration(originalImageData); break;
+    case 'morphological': processed = applyMorphological(originalImageData); break;
+    case 'segmentation': processed = applySegmentation(originalImageData); break;
+    case 'representation': processed = applyRepresentation(originalImageData); break;
+    case 'recognition': processed = applyRecognition(originalImageData); break;
+    default: processed = originalImageData;
+  }
+
+  // Draw comparison
+  const drawFn = () => {
+    const ctx = cc.getContext('2d');
+    // left: original
+    const leftW = Math.round(sliderX * w);
+    ctx.putImageData(originalImageData, 0, 0);
+    // right: processed (draw full, then restore left)
+    const tmp = document.createElement('canvas'); tmp.width=w; tmp.height=h;
+    tmp.getContext('2d').putImageData(processed, 0, 0);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(leftW, 0, w-leftW, h); ctx.clip();
+    ctx.drawImage(tmp, 0, 0);
+    ctx.restore();
+    // divider line
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.fillRect(leftW-1, 0, 2, h);
+  };
+  cc._drawFn = drawFn;
+  drawFn();
+}
+
+// ─── ACQUISITION: pixelate / resolution reduction ───
+function applyAcquisition(src) {
+  const res = controlValues['res'] || 100;
+  const w = src.width, h = src.height;
+  const out = new ImageData(w, h);
+  const factor = Math.max(1, Math.round((100 - res) / 10)); // pixelation
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const bx = Math.floor(x/factor)*factor, by = Math.floor(y/factor)*factor;
+      const si = (Math.min(by,h-1)*w + Math.min(bx,w-1))*4;
+      const di = (y*w+x)*4;
+      out.data[di]   = src.data[si];
+      out.data[di+1] = src.data[si+1];
+      out.data[di+2] = src.data[si+2];
+      out.data[di+3] = 255;
+    }
+  }
+  return out;
+}
+
+// ─── ENHANCEMENT: brightness + contrast + sharpen ───
+function applyEnhancement(src) {
+  const brightness = controlValues['bright'] !== undefined ? controlValues['bright'] : 20;
+  const contrast = controlValues['contrast'] !== undefined ? controlValues['contrast'] : 1.4;
+  const sharp = controlValues['sharp'] !== undefined ? controlValues['sharp'] : 2;
+  const w = src.width, h = src.height;
+  const d = new Uint8ClampedArray(src.data);
+
+  // brightness + contrast
+  for (let i = 0; i < d.length; i += 4) {
+    for (let c = 0; c < 3; c++) {
+      d[i+c] = clamp((d[i+c] + brightness) * contrast);
+    }
+  }
+
+  // sharpen convolution
+  if (sharp > 0) {
+    const sharpened = new Uint8ClampedArray(d);
+    const amount = sharp;
+    for (let y=1;y<h-1;y++) for (let x=1;x<w-1;x++) {
+      for (let c=0;c<3;c++) {
+        const center = d[(y*w+x)*4+c];
+        const avg = (d[((y-1)*w+x)*4+c]+d[((y+1)*w+x)*4+c]+d[(y*w+(x-1))*4+c]+d[(y*w+(x+1))*4+c])/4;
+        sharpened[(y*w+x)*4+c] = clamp(center + amount*(center-avg));
+      }
+    }
+    return new ImageData(sharpened, w, h);
+  }
+  return new ImageData(d, w, h);
+}
+
+// ─── RESTORATION: add noise then median denoise ───
+function applyRestoration(src) {
+  const noiseAmt = controlValues['noise'] !== undefined ? controlValues['noise'] : 40;
+  const denoiseR = controlValues['denoise'] !== undefined ? controlValues['denoise'] : 2;
+  const w = src.width, h = src.height;
+  let d = new Uint8ClampedArray(src.data);
+
+  // Add salt & pepper noise
+  if (noiseAmt > 0) {
+    for (let i = 0; i < d.length; i += 4) {
+      const r = Math.random() * 255;
+      if (r < noiseAmt) { d[i]=d[i+1]=d[i+2]=0; }
+      else if (r > 255-noiseAmt) { d[i]=d[i+1]=d[i+2]=255; }
+    }
+  }
+
+  // Median-like denoise (box blur approximation for speed)
+  const radius = Math.round(denoiseR);
+  if (radius > 0) {
+    const blurred = new Uint8ClampedArray(d);
+    for (let y = radius; y < h-radius; y++) {
+      for (let x = radius; x < w-radius; x++) {
+        for (let c = 0; c < 3; c++) {
+          let sum = 0, count = 0;
+          for (let dy = -radius; dy <= radius; dy++) {
+            for (let dx = -radius; dx <= radius; dx++) {
+              sum += d[((y+dy)*w+(x+dx))*4+c];
+              count++;
+            }
+          }
+          blurred[(y*w+x)*4+c] = sum/count;
+        }
+        blurred[(y*w+x)*4+3] = 255;
+      }
+    }
+    d = blurred;
+  }
+  return new ImageData(d, w, h);
+}
+
+// ─── MORPHOLOGICAL: erosion / dilation / edge ───
+function applyMorphological(src) {
+  const kSize = Math.round(controlValues['kernelSize'] || 3);
+  const morphType = Math.round(controlValues['morphType'] || 0);
+  const w = src.width, h = src.height;
+
+  // Convert to grayscale binary first
+  const gray = new Uint8Array(w*h);
+  for (let i = 0; i < w*h; i++) {
+    gray[i] = (src.data[i*4]*0.299 + src.data[i*4+1]*0.587 + src.data[i*4+2]*0.114) > 128 ? 255 : 0;
+  }
+
+  const r = Math.floor(kSize/2);
+  const erode = (g) => {
+    const out = new Uint8Array(g);
+    for (let y=r;y<h-r;y++) for (let x=r;x<w-r;x++) {
+      let mn = 255;
+      for (let dy=-r;dy<=r;dy++) for (let dx=-r;dx<=r;dx++) mn=Math.min(mn, g[(y+dy)*w+(x+dx)]);
+      out[y*w+x] = mn;
+    }
+    return out;
+  };
+  const dilate = (g) => {
+    const out = new Uint8Array(g);
+    for (let y=r;y<h-r;y++) for (let x=r;x<w-r;x++) {
+      let mx = 0;
+      for (let dy=-r;dy<=r;dy++) for (let dx=-r;dx<=r;dx++) mx=Math.max(mx, g[(y+dy)*w+(x+dx)]);
+      out[y*w+x] = mx;
+    }
+    return out;
+  };
+
+  let result;
+  if (morphType === 0) result = erode(gray);           // Erosion
+  else if (morphType === 1) result = dilate(gray);     // Dilation
+  else if (morphType === 2) result = dilate(erode(gray)); // Opening
+  else if (morphType === 3) result = erode(dilate(gray)); // Closing
+  else { // Edge detect
+    const e = erode(gray), dl = dilate(gray);
+    result = new Uint8Array(w*h);
+    for (let i=0;i<w*h;i++) result[i] = clamp(dl[i]-e[i]);
+  }
+
+  const out = new ImageData(w, h);
+  for (let i=0;i<w*h;i++) {
+    out.data[i*4] = out.data[i*4+1] = out.data[i*4+2] = result[i];
+    out.data[i*4+3] = 255;
+  }
+  return out;
+}
+
+// ─── SEGMENTATION: threshold / edge / canny-like ───
+function applySegmentation(src) {
+  const threshold = controlValues['threshold'] !== undefined ? controlValues['threshold'] : 128;
+  const segType = Math.round(controlValues['segType'] || 0);
+  const w = src.width, h = src.height;
+  const out = new ImageData(w, h);
+
+  const gray = (i) => src.data[i*4]*0.299 + src.data[i*4+1]*0.587 + src.data[i*4+2]*0.114;
+
+  if (segType === 0) {
+    // Threshold
+    for (let i=0;i<w*h;i++) {
+      const v = gray(i) > threshold ? 255 : 0;
+      out.data[i*4]=out.data[i*4+1]=out.data[i*4+2]=v; out.data[i*4+3]=255;
+    }
+  } else if (segType === 1) {
+    // Sobel edge detect with color overlay
+    for (let i=0;i<w*h;i++) { out.data[i*4]=src.data[i*4]; out.data[i*4+1]=src.data[i*4+1]; out.data[i*4+2]=src.data[i*4+2]; out.data[i*4+3]=255; }
+    for (let y=1;y<h-1;y++) for (let x=1;x<w-1;x++) {
+      const gx = -gray((y-1)*w+x-1)+gray((y-1)*w+x+1) -2*gray(y*w+x-1)+2*gray(y*w+x+1) -gray((y+1)*w+x-1)+gray((y+1)*w+x+1);
+      const gy = -gray((y-1)*w+x-1)-2*gray((y-1)*w+x)-gray((y-1)*w+x+1) +gray((y+1)*w+x-1)+2*gray((y+1)*w+x)+gray((y+1)*w+x+1);
+      const mag = clamp(Math.sqrt(gx*gx+gy*gy));
+      if (mag > threshold*0.5) { out.data[(y*w+x)*4]=255; out.data[(y*w+x)*4+1]=50; out.data[(y*w+x)*4+2]=50; }
+    }
+  } else {
+    // Canny-like (simplified): grayscale + strong edges only
+    for (let y=1;y<h-1;y++) for (let x=1;x<w-1;x++) {
+      const gx = -gray((y-1)*w+x-1)+gray((y-1)*w+x+1) -2*gray(y*w+x-1)+2*gray(y*w+x+1) -gray((y+1)*w+x-1)+gray((y+1)*w+x+1);
+      const gy = -gray((y-1)*w+x-1)-2*gray((y-1)*w+x)-gray((y-1)*w+x+1) +gray((y+1)*w+x-1)+2*gray((y+1)*w+x)+gray((y+1)*w+x+1);
+      const mag = Math.sqrt(gx*gx+gy*gy);
+      const v = mag > threshold*0.4 ? 255 : 0;
+      out.data[(y*w+x)*4]=v; out.data[(y*w+x)*4+1]=v; out.data[(y*w+x)*4+2]=v; out.data[(y*w+x)*4+3]=255;
+    }
+  }
+  return out;
+}
+
+// ─── REPRESENTATION: outline + skeleton overlay ───
+function applyRepresentation(src) {
+  const edgeStr = controlValues['edgeStr'] || 3;
+  const w = src.width, h = src.height;
+  const out = new ImageData(new Uint8ClampedArray(src.data), w, h);
+
+  const gray = (i) => src.data[i*4]*0.299 + src.data[i*4+1]*0.587 + src.data[i*4+2]*0.114;
+
+  // Overlay edge outlines in neon green
+  for (let y=1;y<h-1;y++) for (let x=1;x<w-1;x++) {
+    const gx = -gray((y-1)*w+x-1)+gray((y-1)*w+x+1) -2*gray(y*w+x-1)+2*gray(y*w+x+1) -gray((y+1)*w+x-1)+gray((y+1)*w+x+1);
+    const gy = -gray((y-1)*w+x-1)-2*gray((y-1)*w+x)-gray((y-1)*w+x+1) +gray((y+1)*w+x-1)+2*gray((y+1)*w+x)+gray((y+1)*w+x+1);
+    const mag = Math.sqrt(gx*gx+gy*gy);
+    if (mag > 25*edgeStr) {
+      out.data[(y*w+x)*4]   = 0;
+      out.data[(y*w+x)*4+1] = 255;
+      out.data[(y*w+x)*4+2] = 128;
+    }
+  }
+
+  // Draw bounding box and centroid markers using canvas
+  // We'll add grid overlay for "feature" look
+  for (let y=0;y<h;y+=40) for (let x=0;x<w;x++) { out.data[(y*w+x)*4+2]=clamp(out.data[(y*w+x)*4+2]+40); }
+  for (let x=0;x<w;x+=40) for (let y=0;y<h;y++) { out.data[(y*w+x)*4+2]=clamp(out.data[(y*w+x)*4+2]+40); }
+
+  return out;
+}
+
+// ─── RECOGNITION: overlay labels/bounding boxes ───
+function applyRecognition(src) {
+  const w = src.width, h = src.height;
+  // Start with enhanced version
+  const enhanced = applyEnhancement(src);
+  const out = new ImageData(new Uint8ClampedArray(enhanced.data), w, h);
+
+  // Draw on a canvas to add text & boxes
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  const ctx = c.getContext('2d');
+  ctx.putImageData(out, 0, 0);
+
+  // Simulate detection boxes
+  const boxes = [
+    { x:w*0.1, y:h*0.1, w:w*0.35, h:h*0.45, label:'Object A', conf:'94%', color:'#00d4ff' },
+    { x:w*0.55, y:h*0.2, w:w*0.35, h:h*0.55, label:'Object B', conf:'87%', color:'#10b981' },
+    { x:w*0.2, y:h*0.6, w:w*0.6, h:h*0.3, label:'Region C', conf:'72%', color:'#f59e0b' },
+  ];
+
+  boxes.forEach(b => {
+    ctx.strokeStyle = b.color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+    // Corner markers
+    const cs = 10;
+    ctx.lineWidth = 3;
+    [[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]].forEach(([cx,cy])=>{
+      ctx.strokeStyle=b.color; ctx.beginPath();
+      ctx.moveTo(cx,cy+cs); ctx.lineTo(cx,cy); ctx.lineTo(cx+cs*(cx===b.x?1:-1),cy); ctx.stroke();
+    });
+    // Label
+    ctx.fillStyle = b.color;
+    ctx.fillRect(b.x, b.y-22, b.label.length*8+50, 22);
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText(`${b.label} ${b.conf}`, b.x+5, b.y-6);
+  });
+
+  // Overlay scan line effect
+  for (let y=0;y<h;y+=4) {
+    ctx.fillStyle='rgba(0,0,0,.08)'; ctx.fillRect(0,y,w,2);
+  }
+
+  return ctx.getImageData(0,0,w,h);
+}
+
+function clamp(v) { return Math.max(0, Math.min(255, Math.round(v))); }
+</script>
+</body>
+</html>
